@@ -46,13 +46,13 @@ server/
 cd server
 npm install
 node index.js          # 监听 3001 端口
-# 前端 api.js 里设置 window.__ACG_BACKEND = 'http://你的服务器:3001'
+# 前端 www/js/api.js 里设置 window.__ACG_BACKEND = 'http://你的服务器:3001'
 ```
 
 ### 部署后端到公网（免费方案）
 - **Render / Railway / Fly.io**：直接部署 `server/` 目录，Start Command 填 `node index.js`
 - **云服务器**：`node index.js` 或用 pm2 守护，Nginx 反代 3001
-- 部署后把地址填到 `js/api.js` 顶部的 `BACKEND` 常量（留空则前后端同源部署）
+- 部署后把地址填到 `www/js/api.js` 顶部的 `BACKEND` 常量（留空则前后端同源部署）
 
 > ⚠️ 合规提醒：在线源来自第三方聚合站，版权状态因地而异。请遵守当地法律法规，建议仅个人学习研究使用，支持正版。
 
@@ -106,7 +106,7 @@ node index.js          # 监听 3001 端口
 
 如需接入自己的播放源：
 1. App 内："我的 → 播放源管理" → 添加 m3u8/mp4 直链
-2. 或在 `js/api.js` 里扩展数据源（需自建后端解析服务，注意版权合规）
+2. 或在 `www/js/api.js` 里扩展数据源（需自建后端解析服务，注意版权合规）
 
 > 请遵守当地法律法规，支持正版内容。
 
@@ -114,25 +114,26 @@ node index.js          # 监听 3001 端口
 
 ```
 anime-app/
-├── index.html              # 主页面
-├── css/style.css           # 样式（深色主题 + 玻璃拟态）
-├── js/
-│   ├── api.js              # AniList API 封装
-│   ├── store.js            # 本地存储（追番/记录/播放源）
-│   └── app.js              # 主逻辑
-├── hls.js                  # HLS 播放器（本地化，无 CDN 依赖）
-├── manifest.json           # PWA 配置
-├── sw.js                   # Service Worker
-├── icon.svg                # 应用图标
+├── www/                    # 前端网页（Capacitor webDir + 后端静态目录）
+│   ├── index.html          # 主页面
+│   ├── css/style.css       # 样式（深色主题 + 玻璃拟态）
+│   ├── js/
+│   │   ├── api.js          # AniList API 封装（走同源 /api/gql 代理）
+│   │   ├── store.js        # 本地存储（追番/记录/播放源）
+│   │   └── app.js          # 主逻辑
+│   ├── hls.js              # HLS 播放器（本地化，无 CDN 依赖）
+│   ├── manifest.json       # PWA 配置
+│   ├── sw.js               # Service Worker
+│   └── icon.svg            # 应用图标
 ├── package.json            # Capacitor 依赖
-├── capacitor.config.json   # Capacitor 配置
-├── server/                 # 在线播放源解析后端
+├── capacitor.config.json   # Capacitor 配置（webDir: www）
+├── server/                 # 在线播放源解析后端（同时 serve www 静态网页）
 │   ├── sources.json        # 70 个源配置
 │   ├── engine.js           # 解析引擎
-│   ├── index.js            # Express 服务 + 视频代理
+│   ├── index.js            # Express 服务 + 网页 + AniList 代理 + 视频代理
 │   └── package.json
 └── .github/workflows/
     └── build-ipa.yml       # IPA 自动构建工作流
 ```
 
-> iOS App 内的在线播放需要后端地址：打包前在 `js/api.js` 里把 `BACKEND` 设为你的公网后端地址（如 Render 提供的 `https://xxx.onrender.com`），IPA 打包时会自动包含。
+> iOS App 内的在线播放需要后端地址：打包前在 `www/js/api.js` 里把 `BACKEND` 设为你的公网后端地址（如 Render 提供的 `https://xxx.onrender.com`），IPA 打包时会自动包含。现在已改为同源代理：前后端同源部署时无需设置，留空即可。

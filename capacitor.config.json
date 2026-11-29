@@ -1,7 +1,7 @@
 {
   "appId": "com.acggalaxy.anime",
   "appName": "次元动漫",
-  "webDir": ".",
+  "webDir": "www",
   "server": {
     "androidScheme": "https"
   },

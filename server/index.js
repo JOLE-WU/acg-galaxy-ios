@@ -19,7 +19,7 @@ const sourceMap = {};
 onlineSources.forEach((s, i) => { sourceMap['s' + i] = s; });
 
 // 前端静态文件（与后端同端口提供，供发布平台单端口部署）
-app.use(express.static(path.join(__dirname, '..'), {
+app.use(express.static(path.join(__dirname, '..', 'www'), {
   index: 'index.html',
   dotfiles: 'ignore'
 }));
