@@ -2,12 +2,26 @@ name: Build iOS IPA (Unsigned)
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（如 1.0.0）'
+        required: false
+        default: '1.0.0'
+        type: string
   push:
     branches: [ main ]
 
+concurrency:
+  group: build-acg-galaxy-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -15,44 +29,49 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
-      - name: Install Capacitor
-        run: npm install
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
 
       - name: Generate iOS project
-        run: npx cap add ios 2>/dev/null || true && npx cap sync ios
-
-      - name: Disable signing for sideload
         run: |
-          PROJ=$(find ios -name "*.xcodeproj" -maxdepth 2 | head -1)
-          echo "Project: $PROJ"
-          # 关闭自动签名，生成 unsigned build
-          /usr/libexec/PlistBuddy -c "Set :buildSettings:CODE_SIGNING_ALLOWED NO" "$PROJ/project.pbxproj" 2>/dev/null || true
+          set -euo pipefail
+          npx cap add ios
+          npx cap sync ios
 
       - name: Build unsigned IPA
         run: |
+          set -euo pipefail
           cd ios/App
-          xcodebuild -workspace App.xcworkspace \
+          if [ -d App.xcworkspace ]; then
+            PROJ_ARGS="-workspace App.xcworkspace"
+          else
+            PROJ_ARGS="-project App.xcodeproj"
+          fi
+          xcodebuild $PROJ_ARGS \
             -scheme App \
             -configuration Release \
-            -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            -archivePath build/App.xcarchive \
-            archive
+            -archivePath "$PWD/build/App.xcarchive" \
+            clean archive
 
           mkdir -p build/ipa/Payload
           cp -R build/App.xcarchive/Products/Applications/App.app build/ipa/Payload/
           cd build/ipa
-          zip -qry ../App-unsigned.ipa Payload
-          echo "IPA built at ios/App/build/App-unsigned.ipa"
+          zip -qry ../../ACG-Galaxy-unsigned.ipa Payload
+          echo "IPA built at ios/App/build/ACG-Galaxy-unsigned.ipa"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: ACG-Galaxy-unsigned-IPA
-          path: ios/App/build/App-unsigned.ipa
+          path: ios/App/build/ACG-Galaxy-unsigned.ipa
           if-no-files-found: error
+          retention-days: 30
