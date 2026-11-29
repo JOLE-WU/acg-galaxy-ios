@@ -3,11 +3,8 @@
   "appName": "次元动漫",
   "webDir": "www",
   "server": {
-    "androidScheme": "https"
-  },
-  "ios": {
-    "contentInset": "always",
-    "scrollEnabled": true
+    "url": "https://af9bd7c7835909822.app.workbuddy.host/?sharecode=M4WE5ADYQJ",
+    "allowNavigation": ["*"]
   },
   "plugins": {
     "SplashScreen": {
@@ -15,5 +12,9 @@
       "backgroundColor": "#0b0b14",
       "showSpinner": false
     }
+  },
+  "ios": {
+    "contentInset": "always",
+    "scrollEnabled": true
   }
 }
