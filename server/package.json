@@ -1,0 +1,17 @@
+{
+  "name": "acg-galaxy-server",
+  "version": "1.0.0",
+  "description": "次元动漫 在线播放源解析后端",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "axios": "^1.7.9",
+    "cheerio": "^1.0.0",
+    "jsonpath-plus": "^10.2.0"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "次元动漫 · ACG Galaxy",
+  "short_name": "次元动漫",
+  "description": "发现、追番、观看你喜爱的动漫",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0b14",
+  "theme_color": "#0b0b14",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

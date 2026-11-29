@@ -1,0 +1,16 @@
+{
+  "name": "acg-galaxy",
+  "version": "1.0.0",
+  "description": "次元动漫 - 精美的动漫发现与观看应用",
+  "private": true,
+  "scripts": {
+    "build:ios": "cap sync ios",
+    "open:ios": "cap open ios"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.1",
+    "@capacitor/core": "^6.2.1",
+    "@capacitor/ios": "^6.2.1"
+  },
+  "dependencies": {}
+}

@@ -1,0 +1,7 @@
+node_modules/
+ios/App/Pods/
+ios/App/App/public/
+*.xcarchive
+*.ipa
+.DS_Store
+npm-debug.log*
