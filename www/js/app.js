@@ -450,27 +450,16 @@
   async function openOnline(anime) {
     $('#onlineOverlay').classList.add('show');
     state.online.anime = anime;
-    const kw = anime?.title?.english || anime?.title?.romaji || anime?.title?.native || '';
-    $('#onlineKeyword').value = kw;
-    $('#onlineTitle').textContent = '在线播放 · ' + (kw ? kw.slice(0, 14) : '搜片');
+    // 优先用中文名搜索（资源站多为中文标题）
+    const t = anime?.title || {};
+    const rawKw = anime?.synonyms?.find(s => /[\u4e00-\u9fa5]/.test(s))
+      || (t.native && /[\u4e00-\u9fa5]/.test(t.native) ? t.native : null)
+      || t.english || t.romaji || '';
+    $('#onlineKeyword').value = rawKw;
+    $('#onlineTitle').textContent = '在线播放 · ' + (rawKw ? rawKw.slice(0, 14) : '搜片');
     showOnlineStep('search');
-    if (!onlineSourcesLoaded) {
-      $('#sourceHint').textContent = '正在加载播放源...';
-      try {
-        const r = await AniAPI.getSources();
-        state.online.sources = r.sources || [];
-        onlineSourcesLoaded = true;
-        renderSourceChips();
-        $('#sourceHint').textContent = `共 ${r.total} 个在线源可用（自动筛选）`;
-        if (kw) doOnlineSearch();
-      } catch (e) {
-        $('#sourceHint').textContent = '⚠️ 解析后端未连接，请检查服务器地址';
-        $('#sourceSelectRow').innerHTML = '';
-      }
-    } else {
-      renderSourceChips();
-      if (kw) doOnlineSearch();
-    }
+    if (rawKw) doOnlineSearch();
+    else $('#onlineResults').innerHTML = '<div class="online-empty">输入番剧名称，全网搜索可播放资源</div>';
   }
 
   function renderSourceChips() {
@@ -489,27 +478,48 @@
     const kw = $('#onlineKeyword').value.trim() || state.online.keyword;
     if (!kw) { toast('请输入番剧名称'); return; }
     state.online.keyword = kw;
-    const sourceId = state.online.sourceId;
-    if (!sourceId) { toast('请先选择一个播放源'); return; }
     showOnlineStep('search');
-    $('#onlineResults').innerHTML = '<div class="online-loading">🔍 搜索中...</div>';
+    $('#sourceHint').textContent = '🔍 正在全网搜索 60+ 资源站，约需 8 秒...';
+    $('#onlineResults').innerHTML = '<div class="online-loading"><div class="spin"></div>正在聚合全网资源站，请稍候…</div>';
     try {
-      const r = await AniAPI.beSearch(sourceId, kw);
+      const r = await AniAPI.searchAll(kw);
       state.online.results = r.list || [];
+      $('#sourceHint').textContent = `✅ 找到 ${state.online.results.length} 个结果 · 来自 ${r.sources || 0} 个资源站`;
       if (!state.online.results.length) {
-        $('#onlineResults').innerHTML = `<div class="online-empty">该源没有找到「${esc(kw)}」<br>试试切换其他播放源或换个关键词</div>`;
+        $('#onlineResults').innerHTML = `<div class="online-empty">全网未找到「${esc(kw)}」<br>试试更简短的关键词（如去掉"第X季"）</div>`;
         return;
       }
-      $('#onlineResults').innerHTML = state.online.results.map((m, i) => `
-        <div class="online-result-item" data-i="${i}">
-          <div class="ori-ico">🎬</div>
-          <div class="ori-info"><b>${esc(m.title)}</b><small>点击选择剧集</small></div>
-          <svg class="ori-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16"><path d="M9 6l6 6-6 6" stroke-linecap="round"/></svg>
-        </div>`).join('');
-      $$('.online-result-item', $('#onlineResults')).forEach(el => el.addEventListener('click', () => loadOnlineDetail(state.online.results[Number(el.dataset.i)].url)));
+      renderOnlineResults();
     } catch (e) {
-      $('#onlineResults').innerHTML = '<div class="online-empty">搜索失败，请切换播放源重试</div>';
+      $('#sourceHint').textContent = '⚠️ 解析后端未连接';
+      $('#onlineResults').innerHTML = '<div class="online-empty">搜索失败：' + esc(String(e.message || e).slice(0, 40)) + '</div>';
     }
+  }
+
+  function renderOnlineResults() {
+    const list = state.online.results || [];
+    if (!list.length) {
+      $('#onlineResults').innerHTML = '<div class="online-empty">没有搜索结果</div>';
+      return;
+    }
+    $('#onlineResults').innerHTML = list.map((m, i) => {
+      const exact = m.score >= 95 ? '<span class="ori-badge exact">精准</span>' : m.score >= 75 ? '<span class="ori-badge">相关</span>' : '';
+      return `
+      <div class="online-result-item" data-i="${i}">
+        <div class="ori-ico">🎬</div>
+        <div class="ori-info">
+          <b>${esc(m.title)} ${exact}</b>
+          <small>${esc(m.sourceName || '资源站')} · 点击选集</small>
+        </div>
+        <svg class="ori-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16"><path d="M9 6l6 6-6 6" stroke-linecap="round"/></svg>
+      </div>`;
+    }).join('');
+    $$('.online-result-item', $('#onlineResults')).forEach(el => el.addEventListener('click', () => {
+      const item = state.online.results[Number(el.dataset.i)];
+      state.online.sourceId = item.sourceId;
+      state.online.currentUrl = item.url;
+      loadOnlineDetail(item.url);
+    }));
   }
 
   async function loadOnlineDetail(url) {
@@ -549,7 +559,9 @@
 
   async function playOnlineEpisode(ep, btn) {
     btn.classList.add('loading');
-    toast('正在解析播放地址...');
+    btn.textContent = '解析中…';
+    toast('正在解析并验证播放地址...');
+    const origText = btn.textContent;
     try {
       const r = await AniAPI.getPlayUrl(state.online.sourceId, ep.url);
       if (!r.proxyUrl) throw new Error(r.error || '解析失败');
@@ -558,8 +570,10 @@
       $('#onlineOverlay').classList.remove('show');
       const anime = state.online.anime || { title: { english: state.online.keyword }, id: 0 };
       openPlayerWithUrl(anime, r.proxyUrl, ep.title);
+      if (!r.verified) toast('已找到播放源，若无法播放请返回切换其它线路');
     } catch (e) {
       btn.classList.remove('loading');
+      btn.textContent = origText === '解析中…' ? '重试' : origText;
       toast('解析失败：' + String(e.message || e).slice(0, 30));
     }
   }
@@ -567,6 +581,8 @@
   function showOnlineStep(which) {
     $('#onlineStepSearch').style.display = which === 'search' ? 'block' : 'none';
     $('#onlineStepDetail').style.display = which === 'detail' ? 'block' : 'none';
+    // 返回搜索时恢复已聚合的结果列表（loadOnlineDetail 会覆盖结果区）
+    if (which === 'search' && (state.online.results || []).length) renderOnlineResults();
     $('#onlineBody').scrollTop = 0;
   }
 
@@ -673,5 +689,5 @@
   window.addEventListener('DOMContentLoaded', boot);
 
   // 暴露给调试
-  window.__ACG = { state, nav, openDetail, openPlayer };
+  window.__ACG = { state, nav, openDetail, openPlayer, openOnline };
 })();

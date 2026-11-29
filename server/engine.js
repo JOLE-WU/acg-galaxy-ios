@@ -14,7 +14,7 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 
 function httpGet(url, opts = {}) {
   return axios.get(url, {
-    timeout: opts.timeout || 12000,
+    timeout: opts.timeout || 7000,
     responseType: opts.responseType || 'text',
     headers: {
       'User-Agent': opts.userAgent || UA,
@@ -211,14 +211,13 @@ function extractVideoUrl(html, mv, pageUrl) {
     }
   }
 
-  // 2) 用源的 matchVideoUrl 关键词规则筛选候选
-  const kw = /m3u8|\.mp4|\.mkv|\.flv|akamaized|bilivideo|bvtos|byteimg|mcloud|cloudflarestorage|tos-cn/i;
+  // 2) 用源的 matchVideoUrl 关键词规则筛选候选（放宽特征，覆盖更多站点）
+  const kw = /m3u8|\.mp4|\.mkv|\.flv|\.webm|akamaized|bilivideo|bvtos|byteimg|mcloud|cloudflarestorage|tos-cn|playurl|vod_play|video\//i;
+  const badKw = /\.(png|jpe?g|gif|webp|svg|css|js|woff2?|ttf|ico|html?|php)(\?|$)/i;
   for (const u of candidates) {
-    // 优先：候选本身含视频特征关键词
-    if (kw.test(u)) {
-      // 若配置了精确正则且能匹配，则更可信；否则用宽松关键词也可
-      results.push(u);
-    }
+    if (badKw.test(u) && !/m3u8|\.mp4/i.test(u)) continue;
+    if (/\/logo|\/icon|\/avatar|\/banner|placeholder|noimage/i.test(u)) continue;
+    if (kw.test(u)) results.push(u);
   }
 
   // 3) 若候选没匹配到，尝试用源提供的正则直接匹配（原逻辑兜底）
@@ -247,9 +246,10 @@ async function play(source, episodeUrl) {
   const mv = sc.matchVideo || {};
   let currentUrl = episodeUrl;
   const visited = new Set();
+  const allCandidates = [];
 
-  // 最多递归 3 层（处理嵌套播放页）
-  for (let depth = 0; depth < 3; depth++) {
+  // 最多递归 4 层（处理嵌套播放页）
+  for (let depth = 0; depth < 4; depth++) {
     if (visited.has(currentUrl)) break;
     visited.add(currentUrl);
 
@@ -260,30 +260,20 @@ async function play(source, episodeUrl) {
     const html = typeof resp.data === 'string' ? resp.data : JSON.stringify(resp.data);
 
     const urls = extractVideoUrl(html, mv, currentUrl);
-    if (urls.length) {
-      // 优先 m3u8
-      const m3u8 = urls.find(u => /m3u8/i.test(u));
-      const final = m3u8 || urls[0];
-      return {
-        url: final,
-        type: /m3u8/i.test(final) ? 'hls' : 'mp4',
-        headers: {
-          Referer: mv.addHeadersToVideo?.referer || new URL(currentUrl).origin + '/',
-          'User-Agent': mv.addHeadersToVideo?.userAgent || UA
-        },
-        cookies: mv.cookies || ''
-      };
-    }
+    for (const u of urls) if (!allCandidates.includes(u)) allCandidates.push(u);
 
     // 未找到直链，尝试嵌套 URL（iframe / 播放页跳转）
     if (mv.enableNestedUrl && mv.matchNestedUrl) {
       let nested = '';
       try {
         const re = new RegExp(mv.matchNestedUrl, 'g');
-        const m = re.exec(html);
-        if (m) nested = m.groups?.url || m.groups?.v || m[0];
+        let m;
+        while ((m = re.exec(html)) !== null) {
+          const cand = m.groups?.url || m.groups?.v || m[0];
+          if (cand && !visited.has(cand)) { nested = cand; break; }
+        }
       } catch {}
-      if (nested && !visited.has(nested)) {
+      if (nested) {
         currentUrl = absUrl(nested.replace(/&amp;/g, '&'), currentUrl);
         continue;
       }
@@ -297,7 +287,48 @@ async function play(source, episodeUrl) {
     }
     break;
   }
-  return null;
+
+  if (!allCandidates.length) return null;
+  // m3u8 优先，返回全部候选供逐个验证
+  allCandidates.sort((a, b) => (/m3u8/i.test(b) ? 1 : 0) - (/m3u8/i.test(a) ? 1 : 0));
+  return {
+    candidates: allCandidates.slice(0, 6),
+    url: allCandidates[0],
+    type: /m3u8/i.test(allCandidates[0]) ? 'hls' : 'mp4',
+    headers: {
+      Referer: mv.addHeadersToVideo?.referer || new URL(episodeUrl).origin + '/',
+      'User-Agent': mv.addHeadersToVideo?.userAgent || UA
+    },
+    cookies: mv.cookies || ''
+  };
 }
 
-module.exports = { search, detail, play, httpGet };
+/** 验证直链是否真的可访问（防止拿到失效/伪链接导致播放失败） */
+async function verifyUrl(url, headers = {}) {
+  try {
+    const resp = await axios.get(url, {
+      timeout: 8000,
+      responseType: 'text',
+      maxRedirects: 4,
+      headers: {
+        'User-Agent': headers['User-Agent'] || UA,
+        Referer: headers.Referer || new URL(url).origin + '/',
+        Range: 'bytes=0-512'
+      },
+      validateStatus: s => s >= 200 && s < 500,
+      transformResponse: [d => d] // 保留原始文本，避免自动 JSON 解析
+    });
+    const ct = String(resp.headers['content-type'] || '').toLowerCase();
+    const body = typeof resp.data === 'string' ? resp.data.slice(0, 200) : '';
+    const ok = resp.status < 400 && (
+      /m3u8|mpegurl|video|mp4|octet-stream|text\/plain/i.test(ct) ||
+      /#EXTM3U/i.test(body) ||
+      /m3u8|\.ts(\?|$)/i.test(url)
+    );
+    return { ok, status: resp.status, ct };
+  } catch (e) {
+    return { ok: false, status: e.response?.status || 0, ct: '' };
+  }
+}
+
+module.exports = { search, detail, play, httpGet, verifyUrl };

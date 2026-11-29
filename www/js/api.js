@@ -133,9 +133,11 @@ const AniAPI = (() => {
   }
   const getSources      = () => beGet('/api/sources');
   const beSearch        = (id, q) => beGet(`/api/search?id=${id}&q=${encodeURIComponent(q)}`);
+  // 全网聚合搜索：一次请求搜所有资源站
+  const searchAll       = (q) => beGet(`/api/searchAll?q=${encodeURIComponent(q)}`);
   const getStreamDetail = (id, url) => beGet(`/api/detail?id=${id}&url=${encodeURIComponent(url)}`);
   const getPlayUrl      = (id, url) => beGet(`/api/play?id=${id}&url=${encodeURIComponent(url)}`);
 
   return { getHero, getAiring, getTop, getSeason, getExplore, search, getDetail, trendingKeywords, gql,
-           getSources, beSearch, getStreamDetail, getPlayUrl, BACKEND };
+           getSources, beSearch, searchAll, getStreamDetail, getPlayUrl, BACKEND };
 })();

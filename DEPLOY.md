@@ -1,5 +1,23 @@
 # 次元动漫 · ACG Galaxy — 部署与 iOS 侧载指南
 
+## 零、本次实际部署结果（2026-11-29）
+
+| 项目 | 地址 / 值 |
+|---|---|
+| **在线 App** | `https://af9bd7c7835909822.app.workbuddy.host/?sharecode=M4WE5ADYQJ` |
+| **GitHub 仓库** | `https://github.com/JOLE-WU/acg-galaxy-ios`（public） |
+| **IPA 产物** | `次元动漫-unsigned.ipa`（未签名，约 848KB） |
+| Bundle ID | `com.acggalaxy.anime` |
+| Xcode 构建 | `** ARCHIVE SUCCEEDED **`（macos-latest / Xcode 26.6） |
+
+首发版 IPA 采用**远程 URL 壳**（`capacitor.config.json` 的 `server.url` 指向上方在线地址）：App 本体只是 WebView 外壳，全部内容（含 AniList 代理、在线搜片解析后端、视频代理）都从线上加载。
+
+> **重要**：因此内容更新只需重新发布线上版本即可，**无需重新打包 IPA**。只有当线上地址/sharecode 变化、或要改 App 名称/图标/Bundle ID 时才需重新触发构建。
+>
+> 若线上链接失效，改 `capacitor.config.json` 的 `server.url` 后 `git push` 即会自动重新构建 IPA。
+
+sharecode 是访问凭据，分享链接时须完整保留 `?sharecode=M4WE5ADYQJ`。
+
 ## 一、当前状态
 
 ✅ **在线网页版已完成**，可直接部署到任意静态托管（Vercel / Netlify / GitHub Pages / 腾讯云 COS 等）。

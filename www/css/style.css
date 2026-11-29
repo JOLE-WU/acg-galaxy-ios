@@ -389,6 +389,11 @@ main::-webkit-scrollbar { display: none; }
 .online-result-item small { font-size: 11px; color: var(--text-faint); }
 .online-result-item .ori-arrow { color: var(--text-faint); }
 .online-loading, .online-empty { text-align: center; padding: 40px 20px; color: var(--text-faint); font-size: 13px; }
+.online-loading .spin { width: 26px; height: 26px; margin: 0 auto 12px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.ori-badge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--text-dim); margin-left: 4px; vertical-align: middle; font-weight: 500; }
+.ori-badge.exact { background: rgba(129,140,248,.16); color: #a5b4fc; }
+.online-ep.loading { opacity: .6; pointer-events: none; }
 .episode-head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
 .ep-back { font-size: 13px; color: var(--p2); text-align: left; }
 .channel-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
