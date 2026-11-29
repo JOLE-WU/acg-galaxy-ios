@@ -64,14 +64,14 @@ jobs:
 
           mkdir -p build/ipa/Payload
           cp -R build/App.xcarchive/Products/Applications/App.app build/ipa/Payload/
-          cd build/ipa
-          zip -qry ../../ACG-Galaxy-unsigned.ipa Payload
-          echo "IPA built at ios/App/build/ACG-Galaxy-unsigned.ipa"
+          (cd build/ipa && zip -qry "$OLDPWD/ACG-Galaxy-unsigned.ipa" Payload)
+          ls -lh "$PWD/ACG-Galaxy-unsigned.ipa"
+          echo "IPA built at ios/App/ACG-Galaxy-unsigned.ipa"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: ACG-Galaxy-unsigned-IPA
-          path: ios/App/build/ACG-Galaxy-unsigned.ipa
+          path: ios/App/ACG-Galaxy-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
